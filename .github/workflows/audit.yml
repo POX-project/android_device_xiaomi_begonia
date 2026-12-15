@@ -1,0 +1,38 @@
+name: provenance-audit
+on:
+  push:
+    branches: [ci/audit]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Audit histories for SaiKrishna
+        run: |
+          set -u
+          PAT='sai[ ._-]*krishna'
+          repos="
+          POX-project/android_kernel_xiaomi_begonia
+          POX-project/android_vendor_xiaomi_begonia
+          POX-project/android_device_xiaomi_begonia
+          LineageOS/android_device_xiaomi_mt6785-common
+          LineageOS/android_device_xiaomi_rosemary
+          LineageOS/android_hardware_mediatek
+          LineageOS/android_device_mediatek_sepolicy_vndr
+          LineageOS/android_hardware_xiaomi
+          LineageOS/android_kernel_xiaomi_mt6785
+          "
+          : > report.txt
+          for r in $repos; do
+            d=$(echo $r | tr / _)
+            for i in 1 2 3; do git clone -q --bare --filter=tree:0 https://github.com/$r $d && break; rm -rf $d; sleep 10; done
+            n=$(git -C $d log --all --format='%an%n%ae%n%cn%n%ce%n%B' | grep -ciE "$PAT" || true)
+            echo "== $r : $n matching lines; branches: $(git -C $d branch | tr -d ' *' | tr '\n' ' ')" | tee -a report.txt
+            git -C $d log --all -i -E --format='%H %as %an <%ae> | %s' --author="$PAT" | tee -a report.txt
+            git -C $d log --all -i -E --format='%H %as committer=%cn | %s' --committer="$PAT" | tee -a report.txt
+            git -C $d log --all -i -E --format='%H %as msg-mention %an | %s' --grep="$PAT" | tee -a report.txt
+            rm -rf $d
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: audit-report, path: report.txt }
