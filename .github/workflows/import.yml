@@ -1,0 +1,14 @@
+name: import-base
+on:
+  push:
+    branches: [ci/import]
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/import.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
